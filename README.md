@@ -11,27 +11,9 @@
 Seattle, WA · GCIH · GCIA · GSEC · SecurityX · CAISS · MLSecOps · UT Austin McCombs AI/ML
 [LinkedIn](https://www.linkedin.com/in/mwillitmission/) · [Project catalog](https://mwill20.github.io/ai-security-portfolio/) · [AgentLedger docs](https://mwillaimission.mintlify.app) · mwill.itmission@gmail.com
 
----
-
-## The route
-
-```mermaid
-flowchart LR
-    H1["2020<br/>First responder<br/>COVID response, HIPAA data"]
-    H2["2023<br/>Student<br/>B.A.S., SANS scholarship, 17 certs"]
-    H3["2023<br/>Director<br/>built a SOC, led 30"]
-    H4["2024<br/>Analyst II, MSSP<br/>3,000 endpoints, 60 clients"]
-    H5["2025<br/>AI security<br/>red team, guardrails, fine-tuning"]
-    H6["2026<br/>Engineer II, healthcare<br/>greenfield program, AI risk lead"]
-    H7(["Standing orders"])
-    H1 --> H2 --> H3 --> H4 --> H5 --> H6 --> H7
-    H3 -. "looped back to fill the gaps" .-> H4
-    TP["ThreatPrism · 48% MTTR"] -.- H4
-    AD["AI-DevSecOps · 57 cases, 0 FN"] -.- H5
-    AL["AgentLedger · trust layer for agents"] -.- H6
-```
-
 Student → director → analyst → engineer. I almost started at the finish line, then looped back to fill the gaps. As AI evolved, so did I: none, curiosity, study, adversarial, production.
+
+---
 
 ## Now
 

@@ -24,21 +24,35 @@ HOPS = json.loads((ROOT / "data" / "hops.json").read_text(encoding="utf-8"))
 class RouteCard(unittest.TestCase):
     def test_seven_nodes_and_loop(self):
         svg = rc.render_route(HOPS["hops"], HOPS["loop_at"])
-        self.assertEqual(svg.count("<circle"), 7)
+        self.assertEqual(svg.count('class="node"'), 7)
         self.assertIn("loop · fill the gaps", svg)
         self.assertTrue(svg.startswith("<svg") and svg.endswith("</svg>"))
+        for hop in HOPS["hops"]:            # titles wrap at ", " so check each part
+            for part in str(hop["title"]).split(", "):
+                self.assertIn(part, svg)
 
     def test_meters_never_decrease(self):
         meters = [h["meter"] for h in HOPS["hops"]]
         self.assertEqual(meters, sorted(meters))
 
-    def test_ai_thread_absent_before_first_meter(self):
-        # hop 1 has meter 0, so no violet segment may be drawn into it
+    def test_node_colour_follows_the_meter(self):
+        """Hop 1 (meter 0) is teal, the top-meter hop is violet; with every meter at 0 nothing is violet."""
         svg = rc.render_route(HOPS["hops"], HOPS["loop_at"])
-        # six segments: into hops 2..7; none into hop 1 (meter 0)
-        self.assertEqual(svg.count(f'stroke="{rc.VIOLET}"'), 6)
+        self.assertIn(f'class="node" cx="60.0" cy="120" r="9" fill="{rc.TEAL}"', svg)
+        self.assertIn(f'class="node" cx="820.0" cy="120" r="9" fill="{rc.VIOLET}"', svg)
         zero = rc.render_route([dict(h, meter=0) for h in HOPS["hops"]], HOPS["loop_at"])
-        self.assertEqual(zero.count(f'stroke="{rc.VIOLET}"'), 0)
+        self.assertNotIn(f'fill="{rc.VIOLET}"/>', zero.split("</defs>")[1])
+        self.assertIn(f'class="node" cx="820.0" cy="120" r="9" fill="{rc.TEAL}"', zero)
+
+    def test_mix_endpoints_and_clamp(self):
+        self.assertEqual(rc.mix(rc.TEAL, rc.VIOLET, 0), rc.TEAL)
+        self.assertEqual(rc.mix(rc.TEAL, rc.VIOLET, 1), rc.VIOLET)
+        self.assertEqual(rc.mix(rc.TEAL, rc.VIOLET, 7), rc.VIOLET)
+
+    def test_no_scripts_or_external_resources(self):
+        svg = rc.render_route(HOPS["hops"], HOPS["loop_at"])
+        self.assertNotIn("<script", svg)
+        self.assertNotIn("http", svg.split("</title>")[1])
 
 
 class NowCard(unittest.TestCase):

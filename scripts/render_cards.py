@@ -1,7 +1,7 @@
 """Render the profile README cards as self-hosted SVGs and append to the ledger.
 
 Cards:
-  cards/route.svg    the seven-hop traceroute strip with the growing AI thread (static, from data/hops.json)
+  cards/route.svg    the seven-hop glow timeline: gradient route, glowing nodes, one card per hop (static, from data/hops.json)
   cards/now.svg      repos pushed in the last 30 days (GitHub API)
   cards/posture.svg  SECURITY.md / tests / CI / last push for featured repos (GitHub API)
 
@@ -39,14 +39,14 @@ W = 880
 
 # ----------------------------------------------------------------------------- helpers
 
-def svg_open(height: int, title: str) -> str:
+def svg_open(height: int, title: str, *, rx: int = 12, extra_defs: str = "") -> str:
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{height}" viewBox="0 0 {W} {height}" '
-            f'role="img" aria-labelledby="t"><title id="t">{escape(title)}</title>'
-            f'<rect width="{W}" height="{height}" rx="12" fill="{BG}"/>'
-            f'<rect x="0.5" y="0.5" width="{W-1}" height="{height-1}" rx="12" fill="none" stroke="{LINE}"/>')
+            f'role="img" aria-labelledby="t"><title id="t">{escape(title)}</title>{extra_defs}'
+            f'<rect width="{W}" height="{height}" rx="{rx}" fill="{BG}"/>'
+            f'<rect x="0.5" y="0.5" width="{W-1}" height="{height-1}" rx="{rx}" fill="none" stroke="{LINE}"/>')
 
 
-def text(x: float, y: float, s: str, *, size=12, fill=FG, font=MONO, anchor="start", weight="normal", extra="") -> str:
+def text(x: float, y: float, s: str, *, size: float = 12, fill=FG, font=MONO, anchor="start", weight="normal", extra="") -> str:
     return (f'<text x="{x:.1f}" y="{y:.1f}" font-family="{font}" font-size="{size}" fill="{fill}" '
             f'text-anchor="{anchor}" font-weight="{weight}" {extra}>{escape(s)}</text>')
 
@@ -148,38 +148,64 @@ def fetch_posture(owner: str, repos: list[str], token: str | None) -> list[dict]
 
 # ----------------------------------------------------------------------------- renderers
 
+def mix(a: str, b: str, t: float) -> str:
+    """Linear blend of two #rrggbb colours, t in [0, 1]."""
+    t = max(0.0, min(1.0, t))
+    ca, cb = [int(a[i:i + 2], 16) for i in (1, 3, 5)], [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(ca, cb))
+
+
 def render_route(hops: list[dict], loop_at: int) -> str:
-    h = 192
-    out = [svg_open(h, "Traceroute: seven hops from 2020 to now, with the AI thread growing per hop")]
-    out.append(header("traceroute mwill20 --from 2020 --to now", "cyber route · AI thread"))
+    """Glow timeline: gradient route teal -> violet, glowing nodes, one glass card per hop with its AI meter."""
+    h = 312
     n = len(hops)
-    x0, x1, y = 70, W - 70, 96
+    top_m = max((float(hp["meter"]) for hp in hops), default=1) or 1
+    defs = ('<defs>'
+            f'<radialGradient id="sky" cx=".15" cy="0" r="1"><stop offset="0" stop-color="#16233a"/><stop offset=".6" stop-color="{BG}"/></radialGradient>'
+            f'<linearGradient id="route" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{TEAL}"/><stop offset=".25" stop-color="{TEAL}"/><stop offset="1" stop-color="{VIOLET}"/></linearGradient>'
+            '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>'
+            '</defs>')
+    out = [svg_open(h, "Traceroute: seven hops from 2020 to now, with the AI thread growing per hop", rx=16, extra_defs=defs)]
+    out.append(f'<rect width="{W}" height="{h}" rx="16" fill="url(#sky)"/>')
+    out.append(text(24, 30, "TRACEROUTE MWILL20", size=11, fill=DIM, extra='letter-spacing="1.6"'))
+    out.append(text(24, 56, "Seven hops. One direction.", size=20, fill=FG, font=SANS, weight="700"))
+    out.append(text(W - 24, 30, "AI meter under each hop: none → production", size=10, fill=DIM, anchor="end"))
+    x0, x1, y = 60, W - 60, 120
     xs = [x0 + i * (x1 - x0) / (n - 1) for i in range(n)]
-    # cyber route
-    out.append(f'<path d="M {x0} {y} L {x1} {y}" stroke="{TEAL}" stroke-width="2" fill="none"/>')
+    # route: a soft glow under a crisp gradient line
+    out.append(f'<path d="M {x0} {y} L {x1} {y}" stroke="url(#route)" stroke-width="6" stroke-linecap="round" opacity=".35" filter="url(#glow)" fill="none"/>')
+    out.append(f'<path d="M {x0} {y} L {x1} {y}" stroke="url(#route)" stroke-width="4" stroke-linecap="round" fill="none"/>')
     # loop at the Director hop
     if 0 <= loop_at < n:
         lx = xs[loop_at]
-        out.append(f'<path d="M {lx} {y} c 18 -26, 44 -26, 44 0 c 0 20, -26 24, -44 0" stroke="{TEAL}" stroke-width="1.5" fill="none" opacity=".8"/>')
-        out.append(text(lx + 50, y - 18, "loop · fill the gaps", size=9, fill=TEAL))
-    # AI thread: segments thicken with the meter
-    for i in range(1, n):
-        m = float(hops[i]["meter"])
-        if m <= 0:
-            continue
-        width = 0.6 + m * 0.8
-        op = 0.25 + m * 0.15
-        dash = ' stroke-dasharray="2 7"' if m < 1.5 else (' stroke-dasharray="6 5"' if m < 3 else "")
-        out.append(f'<path d="M {xs[i-1]:.1f} {y+14} L {xs[i]:.1f} {y+14}" stroke="{VIOLET}" stroke-width="{width:.1f}" '
-                   f'opacity="{min(op,1):.2f}" stroke-linecap="round"{dash} fill="none"/>')
-    # nodes and labels
+        out.append(f'<path d="M {lx:.1f} {y} c 10 -40, 46 -40, 56 0" stroke="{TEAL}" stroke-width="2" fill="none" opacity=".8"/>')
+        out.append(text(lx + 28, y - 44, "loop · fill the gaps", size=9, fill=TEAL, anchor="middle"))
+    cw, ch, cy = 112, 90, y + 28
     for i, hop in enumerate(hops):
         x = xs[i]
-        out.append(f'<circle cx="{x:.1f}" cy="{y}" r="5" fill="{BG}" stroke="{TEAL}" stroke-width="2"/>')
-        out.append(text(x, y - 34, str(hop["year"]), size=10, fill=DIM, anchor="middle"))
-        out.append(text(x, y + 40, truncate(str(hop["title"]), 24), size=11, fill=FG, font=SANS, anchor="middle"))
-        out.append(meter(x, y + 50, float(hop["meter"])))
-    out.append(text(24, h - 14, "hop", size=9, fill=DIM) + text(W - 24, h - 14, "AI meter: none → curiosity → study → adversarial → production", size=9, fill=DIM, anchor="end"))
+        m = float(hop["meter"])
+        col = mix(TEAL, VIOLET, m / top_m)
+        current = i == n - 2
+        r = 12 if current else 9
+        # halo + glow + node
+        out.append(f'<circle cx="{x:.1f}" cy="{y}" r="{r + 7}" fill="{col}" opacity=".18"/>')
+        out.append(f'<circle cx="{x:.1f}" cy="{y}" r="{r + 2}" fill="{col}" opacity=".7" filter="url(#glow)"/>')
+        out.append(f'<circle class="node" cx="{x:.1f}" cy="{y}" r="{r}" fill="{col}"/>')
+        # glass card
+        cx = x - cw / 2
+        if current:
+            out.append(f'<rect x="{cx:.1f}" y="{cy}" width="{cw}" height="{ch}" rx="10" fill="{VIOLET}" fill-opacity=".08" stroke="{VIOLET}" stroke-opacity=".6"/>')
+        else:
+            out.append(f'<rect x="{cx:.1f}" y="{cy}" width="{cw}" height="{ch}" rx="10" fill="#ffffff" fill-opacity=".04" stroke="#ffffff" stroke-opacity=".08"/>')
+        out.append(text(x, cy + 17, str(hop["year"]).upper(), size=10, fill=DIM, anchor="middle", extra='letter-spacing="1"'))
+        # a title with a comma wraps onto two lines at the comma, so "Engineer II, healthcare" fits the card
+        first, _, second = str(hop["title"]).partition(", ")
+        out.append(text(x, cy + 35, truncate(first + ("," if second else ""), 20), size=10.5, fill=FG, font=SANS, anchor="middle", weight="600"))
+        if second:
+            out.append(text(x, cy + 49, truncate(second, 20), size=10.5, fill=FG, font=SANS, anchor="middle", weight="600"))
+        out.append(meter(x, cy + 62, m))
+    out.append(text(24, h - 14, "route colour shifts teal → violet as the AI thread takes over", size=9, fill=DIM))
+    out.append(text(W - 24, h - 14, "AI meter: none → curiosity → study → adversarial → production", size=9, fill=DIM, anchor="end"))
     out.append("</svg>")
     return "".join(out)
 
