@@ -108,6 +108,21 @@ class Ledger(unittest.TestCase):
             self.assertTrue(any("hash does not match" in p for p in problems))
             self.assertTrue(any("prev does not match" in p for p in problems))
 
+    def test_unsealed_card_on_disk_is_detected(self):
+        """A card whose digest the last entry does not carry must count as changed, or verify fails after the run."""
+        with tempfile.TemporaryDirectory() as d:
+            cards = Path(d) / "cards"
+            cards.mkdir()
+            (cards / "route.svg").write_text("<svg>new</svg>", encoding="utf-8")
+            path = Path(d) / "ledger.jsonl"
+            rc.append_ledger(path, {"route.svg": "0" * 64}, "t")
+            sealed = rc.ledger_entries(path)[-1]["cards"]
+            on_disk = {p.name: rc.sha256_file(p) for p in cards.glob("*.svg")}
+            unsealed = [n for n, h in on_disk.items() if sealed.get(n) != h]
+            self.assertEqual(unsealed, ["route.svg"])
+            rc.append_ledger(path, on_disk, "t2")
+            self.assertEqual(vl.verify(path.read_text(encoding="utf-8").splitlines(), cards), [])
+
     def test_card_mismatch_detected(self):
         with tempfile.TemporaryDirectory() as d:
             cards = Path(d) / "cards"

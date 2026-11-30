@@ -324,8 +324,14 @@ def main() -> int:
         changed.append("posture.svg")
     print(f"  posture.svg: {len(rows)} repos checked")
 
+    # a card committed by hand (or a renderer change with identical output) must still be sealed:
+    # anything on disk that the last entry does not vouch for counts as changed
+    cards = {p.name: sha256_file(p) for p in sorted(CARDS.glob("*.svg"))}
+    entries = ledger_entries(ROOT / "ledger.jsonl")
+    sealed = entries[-1]["cards"] if entries else {}
+    changed += [name for name, digest in cards.items() if sealed.get(name) != digest and name not in changed]
+
     if changed:
-        cards = {p.name: sha256_file(p) for p in sorted(CARDS.glob("*.svg"))}
         entry = append_ledger(ROOT / "ledger.jsonl", cards, utcnow().isoformat(timespec="seconds"))
         update_readme_ledger(ROOT / "README.md", entry)
         print(f"  ledger: build #{entry['build']} appended ({', '.join(changed)} changed)")
