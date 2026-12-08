@@ -46,7 +46,7 @@ Every featured repo, checked nightly for `SECURITY.md`, a tests directory, and a
 <sub>This profile is tamper-evident. Each nightly render appends a SHA-256 hash-chained entry to <a href="ledger.jsonl">ledger.jsonl</a>.</sub>
 
 <!-- ledger:start -->
-`profile build #17` · `2026-12-01` · prev `sha256:d006…109b` · this `sha256:261a…3828` · verify with `python scripts/verify_ledger.py`
+`profile build #18` · `2026-12-08` · prev `sha256:261a…3828` · this `sha256:1d14…8ec8` · verify with `python scripts/verify_ledger.py`
 <!-- ledger:end -->
 
 <sub>Cards are rendered by <a href=".github/workflows/cards.yml">a GitHub Action</a> from <a href="scripts/render_cards.py">standard-library Python</a>, hosted in this repo, with no third-party widgets. See <a href="SECURITY.md">SECURITY.md</a>.</sub>
